@@ -1,0 +1,846 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>ViaItalia Showreel</title>
+<style>
+/*@FONTFACES@*/
+:root{
+  --stage:rgb(13,17,16);   /* charcoal (site body) */
+  --page:rgb(13,26,19);    /* dashboard canvas, night mode */
+  --ink:rgb(232,242,234);
+  --muted:rgb(147,167,153);
+  --accent:rgb(87,213,59); /* marketing accent */
+  --node:rgb(31,122,67);   /* current step */
+  --done:rgb(61,154,95);   /* completed step / links */
+  --halo:rgb(31,58,42);
+  --track:rgb(36,56,43);
+  --cta-ink:rgb(10,44,26);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--stage)}
+body{width:1080px;height:1920px;overflow:hidden;-webkit-font-smoothing:antialiased}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;background:var(--stage);color:var(--ink);font-family:'Plus Jakarta Sans',sans-serif}
+.scene{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;background:var(--stage);display:none;transform-origin:540px 960px}
+.win{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden}
+.plane{position:absolute;left:0;top:0;width:720px;height:1400px;transform-origin:0 0}
+.abs{position:absolute;left:0;top:0}
+.cut{position:absolute;overflow:hidden}
+img{position:absolute;display:block;max-width:none;user-select:none}
+.node{position:absolute;width:30px;height:30px;border-radius:50%;font:700 12px/1 'Plus Jakarta Sans';display:flex;align-items:center;justify-content:center}
+.node .num,.node .chk{position:absolute;left:0;top:0;width:30px;height:30px;display:flex;align-items:center;justify-content:center}
+.copy{position:absolute;left:76px;top:0;width:960px;height:600px}
+.kicker{position:absolute;left:0;top:236px;font:700 25px/1 'Plus Jakarta Sans';letter-spacing:.24em;color:var(--accent);text-transform:uppercase;display:flex;align-items:center;white-space:nowrap}
+.kdot{display:block;width:14px;height:14px;border-radius:50%;background:var(--node);box-shadow:0 0 0 4px var(--halo);margin:0 22px 0 4px;flex:none}
+.hl{position:absolute;left:0;font-family:'Bricolage Grotesque';font-weight:700;letter-spacing:-0.045em;line-height:1;white-space:nowrap}
+.hc{left:0;width:1080px;text-align:center}
+.w{display:inline-block}
+.green{color:var(--accent)}
+.cursor{position:absolute;left:0;top:0;width:24px;height:36px;transform-origin:0 0;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.ripple{position:absolute;left:0;top:0;border-radius:50%;border:2px solid rgba(232,242,234,.75)}
+.border{position:absolute;border:1.5px solid rgba(232,242,234,.10);border-bottom:none;pointer-events:none}
+.ring{position:absolute;border-radius:50%;border:5px solid var(--done);display:none}
+.seed{position:absolute;border-radius:50%;background:var(--node);display:none}
+.odo{display:inline-block;height:1em;overflow:hidden;vertical-align:top}
+.odo span{display:block;height:1em}
+.cta{position:absolute;left:0;top:0;height:108px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ctalabel{position:absolute;display:flex;align-items:center;white-space:nowrap;font:600 38px/1 'Plus Jakarta Sans';color:var(--cta-ink);letter-spacing:-0.005em}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+'use strict';
+const FPS = 60, DUR = 30;
+const A = "@ASSETS@";
+const LOGO = "@LOGO@";
+
+/* ------------------------------------------------------------------ timeline (shared by picture + sound) */
+const T = {
+  steps: [0.00, 0.50, 1.00, 1.375, 1.75, 2.00, 2.25], // hook: real journey steps roll in
+  head: [2.50, 3.00],                                 // "7 étapes." / "Un seul espace."
+  states: [3.50, 3.625, 3.75],                        // nodes settle to the student's real state
+  impact: 4.00,                                       // dashboard unfolds from the track
+  cards: [4.25, 4.375, 4.50, 4.625],                  // stat cards cascade
+  sheet: 6.00,                                        // dashboard settles into a screen + overview copy
+  click1: 9.50,                                       // "Voir mon dossier →"
+  wipes: [10.0, 15.0, 18.0, 24.0],                    // node-bloom transitions
+  bars: 10.30,                                        // folder progress fills
+  click2: 12.00,                                      // folder "Personnel"
+  rows: [12.25, 12.375],                              // filtered rows land
+  click3: 16.50,                                      // "Télécharger le contrat"
+  bubbles: [18.50, 19.00, 19.50],                     // real conversation lands
+  click4: 20.50,                                      // composer focus
+  spot: 22.00,                                        // response time spotlight
+  collapse: 24.45,                                    // journey folds into the current node
+  morph: 25.40,                                       // node becomes the CTA
+  accent: 26.00,                                      // signature + logo
+  click5: 27.75                                       // CTA press
+};
+
+/* ------------------------------------------------------------------ easing + helpers */
+function bez(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+  const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const sx = (t) => ((ax * t + bx) * t + cx) * t, sy = (t) => ((ay * t + by) * t + cy) * t;
+  const dx = (t) => (3 * ax * t + 2 * bx) * t + cx;
+  return (x) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 8; i++) { const d = sx(t) - x; if (Math.abs(d) < 1e-7) break; const s = dx(t); if (Math.abs(s) < 1e-6) break; t -= d / s; }
+    if (Math.abs(sx(t) - x) > 1e-5) { let lo = 0, hi = 1; t = x; for (let i = 0; i < 50; i++) { if (sx(t) < x) lo = t; else hi = t; t = (lo + hi) / 2; } }
+    return sy(t);
+  };
+}
+const E = {
+  out: bez(0.22, 1, 0.36, 1), snappy: bez(0.16, 1, 0.3, 1), smooth: bez(0.65, 0, 0.35, 1),
+  swift: bez(0.4, 0, 0.2, 1), exit: bez(0.7, 0, 0.84, 0), anticip: bez(0.5, -0.32, 0.25, 1),
+  over: bez(0.34, 1.45, 0.64, 1), wipe: bez(0.55, 0, 0.25, 1), lin: (x) => x, inq: (x) => x * x
+};
+const cl = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
+const pr = (t, a, b) => cl((t - a) / (b - a));
+const lerp = (a, b, p) => a + (b - a) * p;
+const px = (v) => v.toFixed(3) + 'px';
+const rgb = (c) => `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`;
+const mixc = (a, b, p) => [lerp(a[0], b[0], p), lerp(a[1], b[1], p), lerp(a[2], b[2], p)];
+const bump = (p) => Math.sin(Math.PI * cl(p));
+function mixv(a, b, p) { return typeof a === 'number' ? a + (b - a) * p : a.map((v, i) => v + (b[i] - v) * p); }
+function key(keys, t) {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++) {
+    const k1 = keys[i];
+    if (t <= k1[0]) { const k0 = keys[i - 1]; return mixv(k0[1], k1[1], (k1[2] || E.smooth)((t - k0[0]) / (k1[0] - k0[0]))); }
+  }
+  return keys[keys.length - 1][1];
+}
+function mk(tag, cls, parent, style) {
+  const e = document.createElement(tag); if (cls) e.className = cls; if (style) Object.assign(e.style, style); if (parent) parent.appendChild(e); return e;
+}
+function place(e, x, y, w, h) { e.style.left = x + 'px'; e.style.top = y + 'px'; if (w != null) e.style.width = w + 'px'; if (h != null) e.style.height = h + 'px'; }
+function show(e, on) { e.style.display = on ? 'block' : 'none'; }
+
+/* camera: page point (cx,cy) lands on screen anchor (ax,ay) at zoom z; zoom interpolates geometrically */
+function camKeys(list) { return list.map(([t, v, e]) => [t, [v[0], v[1], Math.log(v[2]), v[3], v[4]], e]); }
+function cam(keys, t) { const v = key(keys, t); return { cx: v[0], cy: v[1], z: Math.exp(v[2]), ax: v[3], ay: v[4] }; }
+function applyCam(plane, c) { plane.style.transform = `translate(${px(c.ax - c.cx * c.z)},${px(c.ay - c.cy * c.z)}) scale(${c.z.toFixed(5)})`; }
+const toScreen = (c, x, y) => [c.ax + (x - c.cx) * c.z, c.ay + (y - c.cy) * c.z];
+
+/* layer cut from a captured plate, positioned in page coordinates */
+function cutout(parent, asset, x, y, w, h, radius) {
+  const c = mk('div', 'cut', parent); place(c, x, y, w, h); if (radius) c.style.borderRadius = radius + 'px';
+  const im = mk('img', '', c); im.src = A[asset].url; place(im, A[asset].x - x, A[asset].y - y, A[asset].w, A[asset].h);
+  return c;
+}
+function plate(parent, asset) { const im = mk('img', '', parent); im.src = A[asset].url; place(im, A[asset].x, A[asset].y, A[asset].w, A[asset].h); return im; }
+
+/* words with a shared blur-slide progress (y, blur, opacity move together) */
+function words(el, text) {
+  el.textContent = ''; const out = [];
+  text.split(' ').forEach((w, i, arr) => { const s = mk('span', 'w', el); s.textContent = w; out.push(s); if (i < arr.length - 1) el.appendChild(document.createTextNode(' ')); });
+  return out;
+}
+function animWords(ws, t, tin, o = {}) {
+  const st = o.stagger ?? 0.055, du = o.dur ?? 0.6, dy = o.dy ?? 48, bl = o.blur ?? 14;
+  ws.forEach((s, i) => {
+    const p = E.out(pr(t, tin + i * st, tin + i * st + du));
+    const q = o.tout != null ? E.exit(pr(t, o.tout + i * st * 0.5, o.tout + i * st * 0.5 + (o.odur ?? 0.32))) : 0;
+    const b = (1 - p) * bl + q * bl * 0.8;
+    s.style.opacity = (p * (1 - q)).toFixed(4);
+    s.style.transform = `translate(0px,${((1 - p) * dy - q * (o.ody ?? 36)).toFixed(2)}px)`;
+    s.style.filter = b > 0.05 ? `blur(${b.toFixed(2)}px)` : 'none';
+  });
+}
+function makeCopy(parent, kick, l1, l2) {
+  const c = mk('div', 'copy', parent);
+  const k = mk('div', 'kicker', c); const dot = mk('span', 'kdot', k); const kt = mk('span', '', k); kt.textContent = kick;
+  const h1 = mk('div', 'hl', c); const h2 = mk('div', 'hl green', c);
+  return { c, k, dot, h1, h2, w1: words(h1, l1), w2: words(h2, l2) };
+}
+function fitCopy(cp, maxW = 900, fs0 = 94) {
+  let fs = fs0; cp.h1.style.fontSize = cp.h2.style.fontSize = fs + 'px';
+  const w = Math.max(cp.h1.scrollWidth, cp.h2.scrollWidth);
+  if (w > maxW) fs = Math.floor(fs * maxW / w);
+  cp.h1.style.fontSize = cp.h2.style.fontSize = fs + 'px';
+  cp.h1.style.top = '290px'; cp.h2.style.top = (290 + fs * 1.04).toFixed(1) + 'px';
+}
+function animCopy(cp, t, tin, tout) {
+  const pk = E.out(pr(t, tin, tin + 0.5)), qk = tout != null ? E.exit(pr(t, tout, tout + 0.3)) : 0;
+  cp.k.style.opacity = (pk * (1 - qk)).toFixed(4);
+  cp.k.style.transform = `translate(${((1 - pk) * -18).toFixed(2)}px,${(qk * -24).toFixed(2)}px)`;
+  cp.dot.style.transform = `scale(${E.over(pr(t, tin, tin + 0.42)).toFixed(4)})`;
+  animWords(cp.w1, t, tin + 0.08, { tout });
+  animWords(cp.w2, t, tin + 0.22, { tout: tout != null ? tout + 0.05 : null });
+}
+
+/* cursor (lives inside a window so the screen edge clips it like a real display) */
+const CUR = '<svg viewBox="0 0 24 36" width="24" height="36"><path d="M2 2 L2 27.5 L8.1 21.9 L12.1 31.4 C12.4 32.1 13.2 32.4 13.9 32.1 L16.1 31.2 C16.8 30.9 17.1 30.1 16.8 29.4 L12.9 20.1 L21 20.1 Z" fill="#fff" stroke="#0b0f0d" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+function makeCursor(parent) { const r = mk('div', 'ripple', parent); const c = mk('div', 'cursor', parent); c.innerHTML = CUR; return { c, r }; }
+function drawCursor(cu, st) {
+  if (!st || st.o <= 0.001) { show(cu.c, false); show(cu.r, false); return; }
+  show(cu.c, true);
+  const sc = st.s * (1 - 0.16 * st.press);
+  cu.c.style.opacity = st.o.toFixed(3);
+  cu.c.style.transform = `translate(${px(st.x - 2 * sc)},${px(st.y - 2 * sc)}) scale(${sc.toFixed(4)})`;
+  if (st.rip >= 0 && st.rip < 1) {
+    show(cu.r, true);
+    const rr = (5 + 22 * E.out(st.rip)) * st.s;
+    place(cu.r, st.x - rr, st.y - rr, rr * 2, rr * 2);
+    cu.r.style.opacity = ((1 - st.rip) * 0.8 * st.o).toFixed(3);
+  } else show(cu.r, false);
+}
+function cursorState(c, path, presses, t, o) {
+  const [x, y] = key(path, t); const [sx, sy] = toScreen(c, x, y);
+  let press = 0, rip = -1;
+  for (const p of presses) { press = Math.max(press, E.out(pr(t, p, p + 0.06)) * (1 - E.smooth(pr(t, p + 0.08, p + 0.24)))); if (t >= p && t < p + 0.5) rip = (t - p) / 0.5; }
+  return { x: sx, y: sy, s: 0.6 * c.z, o, press, rip };
+}
+
+/* journey node (exact replica of the real stepper node, page coordinates) */
+const CHECK = '<svg viewBox="0 0 12 12" width="11" height="11"><path d="M2.7 6.4 L5.1 8.7 L9.4 3.9" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const COL = { up: [36, 56, 43], cur: [31, 122, 67], done: [61, 154, 95], muted: [147, 167, 153], white: [244, 250, 246] };
+function makeNode(parent, k) {
+  const n = mk('div', 'node', parent); place(n, 57 + 96 * k, 628.16);
+  const num = mk('span', 'num', n); num.textContent = String(k + 1);
+  const chk = mk('span', 'chk', n); chk.innerHTML = CHECK;
+  return { n, num, chk };
+}
+function styleNode(nd, cur, done, scale = 1, op = 1) {
+  let bg = mixc(COL.up, COL.cur, cur); bg = mixc(bg, COL.done, done);
+  nd.n.style.background = rgb(bg);
+  const halo = 4.5 * cur * (1 - done);
+  nd.n.style.boxShadow = halo > 0.02 ? `0 0 0 ${halo.toFixed(2)}px rgb(31,58,42)` : 'none';
+  nd.num.style.color = rgb(mixc(COL.muted, COL.white, cur));
+  nd.num.style.opacity = (1 - done).toFixed(3);
+  nd.chk.style.opacity = done.toFixed(3);
+  nd.n.style.transform = `scale(${scale.toFixed(4)})`;
+  nd.n.style.opacity = op.toFixed(3);
+}
+
+/* ------------------------------------------------------------------ layout measured on the real dashboard (css px) */
+const L = {
+  stats: [[14, 216.66, 339, 186.5], [367, 216.66, 339, 186.5], [14, 417.16, 339, 126], [367, 417.16, 339, 126]],
+  linkPt: [430, 375.5],
+  folderPt: [96, 470],
+  bars: [{ x: 31, y: 528.28, w: 139.75, fill: 139.75, c: 'rgb(31,122,67)' }, { x: 214.75, y: 528.28, w: 142.98, fill: 47.17, c: 'rgb(184,116,26)' }],
+  selRows: [[33, 942, 654, 63], [33, 1005, 654, 63]],
+  pill: [589.6, 973.2],
+  dl: [199.77, 287.66, 210.19, 41],
+  dlPt: [300, 310],
+  dropPt: [360, 583],
+  bubbles: [[612.5, 302.16, 62.5, 62, 1], [45, 376.16, 516.59, 80, 0], [549.69, 468.16, 125.31, 62, 1]],
+  inputPt: [250, 785],
+  respRow: [27, 1056, 666, 66],
+  respIcon: [52, 1089]
+};
+const INSET = 'inset(600px 40px 0px 40px round 44px 44px 0px 0px)';
+
+/* ------------------------------------------------------------------ build */
+const stage = document.getElementById('stage');
+let S = {};
+function sheetBorder(parent) { const b = mk('div', 'border', parent); place(b, 40, 600, 1000, 1330); b.style.borderRadius = '44px 44px 0 0'; return b; }
+
+function build() {
+  /* ===== Scene A: hook -> reveal -> overview (one continuous camera on the real Accueil) ===== */
+  const a = S.A = { el: mk('div', 'scene', stage) };
+  a.win = mk('div', 'win', a.el);
+  a.plane = mk('div', 'plane', a.win);
+  a.ui = mk('div', 'abs', a.plane, { left: '-2000px', top: '-2000px', width: '4720px', height: '5400px' });
+  mk('div', 'abs', a.ui, { width: '4720px', height: '5400px', background: 'var(--page)' });
+  a.uiIn = mk('div', 'abs', a.ui, { left: '2000px', top: '2000px', width: '720px', height: '1400px' });
+  plate(a.uiIn, 'A_bp');
+  a.cards = L.stats.map(([x, y, w, h]) => { const c = cutout(a.uiIn, 'A_cards', x, y, w, h, 20); c.style.transformOrigin = '50% 50%'; return c; });
+  a.line = mk('div', 'abs', a.plane, { top: '643.16px', height: '2px', background: 'var(--track)' });
+  a.nodes = [0, 1, 2, 3, 4, 5, 6].map((k) => makeNode(a.plane, k));
+  a.border = mk('div', 'border', a.el);
+  a.cur = makeCursor(a.win);
+  // hook copy (screen space)
+  const hk = a.hk = mk('div', 'abs', a.el, { width: '1080px', height: '1920px' });
+  a.top = mk('div', 'hl hc', hk, { fontSize: '86px', top: '520px' }); a.topW = words(a.top, 'Étudier en Italie,');
+  a.count = mk('div', 'kicker', hk, { left: '0px', width: '1080px', top: '752px', justifyContent: 'center', fontSize: '26px' });
+  const c1 = mk('span', '', a.count); c1.textContent = 'ÉTAPE ';
+  a.odo = mk('span', 'odo', a.count); a.odoIn = mk('span', '', a.odo, { display: 'block', height: 'auto' });
+  for (let i = 1; i <= 7; i++) { const d = mk('span', '', a.odoIn); d.textContent = String(i); }
+  const c2 = mk('span', '', a.count); c2.textContent = ' SUR 7';
+  const names = ['Invitation', 'Intégration', 'Pièces à fournir', 'Candidatures', 'Acceptation', 'Choix', 'Visa'];
+  a.words = names.map((n, i) => { const e = mk('div', 'hl hc' + (i === 2 ? ' green' : ''), hk, { fontSize: '112px', top: '800px' }); e.textContent = n; return e; });
+  a.h1 = mk('div', 'hl hc', hk, { fontSize: '118px', top: '552px' }); a.h1W = words(a.h1, '7 étapes.');
+  a.h2 = mk('div', 'hl hc green', hk, { fontSize: '118px', top: '676px' }); a.h2W = words(a.h2, 'Un seul espace.');
+  a.copy = makeCopy(a.el, 'Tableau de bord', 'Votre dossier,', 'd’un seul regard.');
+
+  /* ===== Scene D: Mon dossier ===== */
+  const d = S.D = { el: mk('div', 'scene', stage) };
+  d.win = mk('div', 'win', d.el, { background: 'var(--page)', clipPath: INSET });
+  d.plane = mk('div', 'plane', d.win);
+  plate(d.plane, 'D_def');
+  d.bars = L.bars.map((b) => {
+    const cover = mk('div', 'abs', d.plane, { background: 'var(--track)', borderRadius: '3px' }); place(cover, b.x - 0.6, b.y - 0.6, b.w + 1.2, 7.2);
+    const fill = mk('div', 'abs', d.plane, { background: b.c, borderRadius: '3px' }); place(fill, b.x, b.y, 0, 6);
+    return { cover, fill, b };
+  });
+  d.hover = plate(d.plane, 'D_hover');
+  d.sel = mk('div', 'abs', d.plane, { width: '720px', height: '1400px' });
+  plate(d.sel, 'D_sel');
+  const rc = mk('div', 'abs', d.sel, { background: 'rgb(21,37,28)' }); place(rc, 33, 941.6, 654, 128);
+  d.rows = L.selRows.map(([x, y, w, h]) => cutout(d.sel, 'D_sel', x, y, w, h));
+  d.cur = makeCursor(d.win);
+  sheetBorder(d.el);
+  d.copy = makeCopy(d.el, 'Mon dossier', 'Chaque pièce,', 'à sa place.');
+
+  /* ===== Scene C: Gestion du contrat ===== */
+  const c = S.C = { el: mk('div', 'scene', stage) };
+  c.win = mk('div', 'win', c.el, { background: 'var(--page)', clipPath: INSET });
+  c.plane = mk('div', 'plane', c.win);
+  plate(c.plane, 'C_full');
+  c.press = mk('div', 'abs', c.plane, { background: 'rgb(0,0,0)', borderRadius: '20.5px', opacity: 0 }); place(c.press, ...L.dl);
+  c.cur = makeCursor(c.win);
+  sheetBorder(c.el);
+  c.copy = makeCopy(c.el, 'Contrat', 'Téléchargez, signez,', 'renvoyez.');
+
+  /* ===== Scene M: Messagerie ===== */
+  const m = S.M = { el: mk('div', 'scene', stage) };
+  m.win = mk('div', 'win', m.el, { background: 'var(--page)', clipPath: INSET });
+  m.plane = mk('div', 'plane', m.win);
+  plate(m.plane, 'M_bp');
+  m.bub = L.bubbles.map(([x, y, w, h, right]) => {
+    const e = cutout(m.plane, 'M_bub', x - 10, y - 8, w + 20, h + 22);
+    e.style.transformOrigin = right ? `${w + 10}px ${h + 8}px` : `10px ${h + 8}px`;
+    return e;
+  });
+  m.focus = plate(m.plane, 'M_focus');
+  m.spot = mk('div', 'abs', m.plane, { borderRadius: '14px' }); place(m.spot, ...L.respRow);
+  m.cur = makeCursor(m.win);
+  sheetBorder(m.el);
+  m.copy = makeCopy(m.el, 'Messagerie', 'Votre conseiller,', 'à portée de message.');
+  m.copy2 = makeCopy(m.el, 'Disponibilité', 'Une réponse', 'en quelques minutes.');
+
+  /* ===== Scene F: the journey folds into one action ===== */
+  const f = S.F = { el: mk('div', 'scene', stage) };
+  f.group = mk('div', 'abs', f.el, { width: '1080px', height: '1920px', transformOrigin: '540px 980px' });
+  f.plane = mk('div', 'plane', f.group);
+  f.line = mk('div', 'abs', f.plane, { top: '643.16px', height: '2px', background: 'var(--track)' });
+  f.nodes = [0, 1, 2, 3, 4, 5, 6].map((k) => makeNode(f.plane, k));
+  f.logo = mk('img', '', f.group); f.logo.src = LOGO;
+  f.t1 = mk('div', 'hl hc', f.group, { fontSize: '72px', top: '866px' }); f.t1W = words(f.t1, 'Votre moyen le plus simple');
+  f.t2 = mk('div', 'hl hc green', f.group, { fontSize: '72px', top: '944px' }); f.t2W = words(f.t2, 'd’étudier en Italie.');
+  f.cta = mk('div', 'cta', f.group);
+  f.ctaNum = mk('div', 'abs', f.cta, { font: "700 18px/1 'Plus Jakarta Sans'", color: 'rgb(244,250,246)' }); f.ctaNum.textContent = '3';
+  f.label = mk('div', 'ctalabel', f.cta);
+  f.labelIn = mk('span', '', f.label, { display: 'inline-block', whiteSpace: 'nowrap' });
+  f.lw = words(f.labelIn, 'Commencez votre candidature');
+  f.arrow = mk('span', 'w', f.labelIn, { marginLeft: '16px', width: '32px', height: '32px', verticalAlign: '-6px' });
+  f.arrow.innerHTML = '<svg viewBox="0 0 30 30" width="32" height="32"><path d="M3.5 15 H25.5 M17 6.5 L25.5 15 L17 23.5" fill="none" stroke="rgb(10,44,26)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  f.lw.push(f.arrow);
+  f.url = mk('div', 'abs', f.group, { width: '1080px', top: '1262px', textAlign: 'center', font: "600 32px/1 'Plus Jakarta Sans'", letterSpacing: '0.02em', color: 'var(--muted)' });
+  f.url.textContent = 'viaitalia.agency';
+  f.cur = makeCursor(f.el);
+
+  /* ===== transitions overlay ===== */
+  S.seed = mk('div', 'seed', stage);
+  S.ring = mk('div', 'ring', stage);
+}
+
+function measure() {
+  const ids = ['A', 'D', 'C', 'M', 'F'];
+  ids.forEach((id) => { S[id].el.style.display = 'block'; });
+  [S.A.copy, S.D.copy, S.C.copy, S.M.copy, S.M.copy2].forEach((cp) => fitCopy(cp));
+  const f = S.F;
+  f.cta.style.display = 'block';
+  f.labelW = Math.ceil(f.labelIn.getBoundingClientRect().width);
+  ids.forEach((id) => { S[id].el.style.display = 'none'; });
+  f.ctaW = Math.round(f.labelW + 2 * 54);
+  f.logoW = 520; f.logoH = f.logoW * 1353 / 2961;
+  place(f.logo, 540 - f.logoW / 2, 790 - f.logoH, f.logoW, f.logoH);
+}
+
+/* ------------------------------------------------------------------ cameras (page coordinates) */
+const HX = (k) => 72 + 96 * k, NY = 643.16;
+function hookStep(t) { // continuous position along the journey: each step eases in on its beat
+  let k = 0;
+  for (let i = 1; i < 7; i++) { const nxt = i < 6 ? T.steps[i + 1] : 2.45; k += E.snappy(pr(t, T.steps[i] - 0.08, T.steps[i] + Math.min(0.32, nxt - T.steps[i] - 0.02))); }
+  return k;
+}
+const CAM_A = camKeys([
+  [2.45, [648, NY, 2.75, 540, 1060]],
+  [3.45, [360, 643.33, 1.5, 540, 965], E.smooth],
+  [3.98, [360, 643.33, 1.545, 540, 965], E.inq],
+  [4.00, [360, 643.33, 1.545, 540, 965], E.lin],
+  [4.80, [360, 643.33, 1.5, 540, 965], E.out],
+  [6.00, [360, 643.33, 1.515, 540, 965], E.lin],
+  [6.95, [183.5, 310, 2.42, 540, 1050], E.smooth],
+  [7.75, [192, 313, 2.47, 540, 1050], E.lin],
+  [8.65, [536.5, 312, 2.47, 540, 1050], E.smooth],
+  [9.72, [522, 321, 2.56, 540, 1050], E.lin],
+  [10.32, [488, 340, 2.95, 540, 1050], E.inq]
+]);
+function camA(t) {
+  if (t < 2.45) return { cx: HX(hookStep(t)), cy: NY, z: 2.5 + 0.25 * (t / 2.45), ax: 540, ay: 1060 };
+  return cam(CAM_A, t);
+}
+const CAM_D = camKeys([
+  [9.70, [262, 470, 1.9, 540, 1050]],
+  [10.60, [240, 474, 2.08, 540, 1050], E.out],
+  [11.70, [236, 480, 2.16, 540, 1050], E.lin],
+  [12.15, [236, 480, 2.16, 540, 1050], E.lin],
+  [12.95, [320, 760, 2.0, 540, 1050], E.smooth],
+  [14.05, [505, 1000, 2.5, 540, 1050], E.smooth],
+  [14.70, [512, 1003, 2.58, 540, 1050], E.lin],
+  [15.32, [540, 990, 2.9, 540, 1050], E.inq]
+]);
+const CAM_C = camKeys([
+  [14.70, [262, 296, 1.98, 540, 1050]],
+  [15.55, [232, 298, 2.12, 540, 1050], E.out],
+  [16.40, [246, 302, 2.2, 540, 1050], E.lin],
+  [16.70, [246, 302, 2.2, 540, 1050], E.lin],
+  [17.55, [330, 528, 1.68, 540, 1050], E.smooth],
+  [18.32, [352, 548, 1.98, 540, 1050], E.inq]
+]);
+const CAM_M = camKeys([
+  [17.70, [360, 505, 1.44, 540, 1050]],
+  [18.55, [360, 498, 1.55, 540, 1050], E.out],
+  [19.90, [372, 470, 1.62, 540, 1050], E.lin],
+  [20.45, [340, 640, 1.7, 540, 1050], E.smooth],
+  [20.70, [340, 640, 1.7, 540, 1050], E.lin],
+  [21.65, [250, 1032, 2.15, 540, 1050], E.smooth],
+  [22.00, [250, 1032, 2.15, 540, 1050], E.lin],
+  [22.95, [188, 1090, 3.0, 540, 1050], E.smooth],
+  [23.72, [190, 1092, 3.1, 540, 1050], E.lin],
+  [24.32, [176, 1091, 3.5, 540, 1050], E.inq]
+]);
+
+/* ------------------------------------------------------------------ wipes: the current-step node blooms into the next screen */
+const WIPES = [
+  { W: T.wipes[0], from: 'A', to: 'D', origin: () => toScreen(camA(T.wipes[0] - 0.28), ...L.linkPt), z: () => camA(T.wipes[0] - 0.28).z },
+  { W: T.wipes[1], from: 'D', to: 'C', origin: () => toScreen(cam(CAM_D, T.wipes[1] - 0.28), ...L.pill), z: () => cam(CAM_D, T.wipes[1] - 0.28).z },
+  { W: T.wipes[2], from: 'C', to: 'M', origin: () => toScreen(cam(CAM_C, T.wipes[2] - 0.28), ...L.dropPt), z: () => cam(CAM_C, T.wipes[2] - 0.28).z },
+  { W: T.wipes[3], from: 'M', to: 'F', origin: () => toScreen(cam(CAM_M, T.wipes[3] - 0.28), ...L.respIcon), z: () => cam(CAM_M, T.wipes[3] - 0.28).z }
+];
+function wipeP(w, t) { return pr(t, w.W - 0.28, w.W + 0.30); }
+
+/* ------------------------------------------------------------------ scene renderers */
+function renderA(t) {
+  const a = S.A;
+  // screen window: full bleed, then settles into a rounded screen
+  const wp = E.smooth(pr(t, T.sheet, T.sheet + 0.9));
+  const top = 600 * wp, side = 40 * wp, rad = 44 * wp;
+  a.win.style.clipPath = wp > 0 ? `inset(${px(top)} ${px(side)} 0px ${px(side)} round ${px(rad)} ${px(rad)} 0px 0px)` : 'none';
+  a.border.style.opacity = wp.toFixed(3); place(a.border, side, top, 1080 - 2 * side, 1940 - top); a.border.style.borderRadius = `${px(rad)} ${px(rad)} 0 0`;
+  const c = camA(t); applyCam(a.plane, c);
+
+  // unfold from the journey track
+  const u = E.snappy(pr(t, T.impact, T.impact + 0.8));
+  if (t < T.impact) a.ui.style.visibility = 'hidden';
+  else {
+    a.ui.style.visibility = 'visible';
+    const bt = NY - (NY + 60) * u, bb = 645.16 + (1460 - 645.16) * u;
+    a.ui.style.clipPath = u >= 1 ? 'none' : `inset(${px(bt + 2000)} 0px ${px(5400 - (bb + 2000))} 0px)`;
+  }
+  // stat cards cascade, then lift as the camera visits them
+  a.cards.forEach((e, i) => {
+    const t0 = T.cards[i], p = E.snappy(pr(t, t0, t0 + 0.62)), o = E.out(pr(t, t0, t0 + 0.3));
+    let lift = 0;
+    if (i === 0) lift = E.smooth(pr(t, 6.35, 7.0)) * (1 - E.smooth(pr(t, 7.85, 8.5)));
+    if (i === 1) lift = E.smooth(pr(t, 8.25, 8.95));
+    const s = (0.94 + 0.06 * p) * (1 + 0.035 * lift);
+    e.style.opacity = o.toFixed(3);
+    e.style.transform = `translate(0px,${px((1 - p) * 44 - 4 * lift)}) scale(${s.toFixed(4)})`;
+    const b = (1 - p) * 10; e.style.filter = b > 0.05 ? `blur(${b.toFixed(2)}px)` : 'none';
+    e.style.boxShadow = lift > 0.01 ? `0 ${px(16 * lift)} ${px(38 * lift)} rgba(0,0,0,${(0.5 * lift).toFixed(3)})` : 'rgba(18,70,42,0.08) 0px 6px 22px';
+  });
+
+  // hook: the journey track (replica of the real stepper, hands over to the real one at the impact)
+  const hookOn = t < T.impact + 0.15;
+  show(a.line, hookOn); a.nodes.forEach((nd) => show(nd.n, hookOn));
+  if (hookOn) {
+    const fade = 1 - pr(t, T.impact, T.impact + 0.12);
+    const reach = [0.12, ...T.steps.slice(1).map((s) => s - 0.05)];
+    let end = 72; for (let i = 1; i < 7; i++) end += 96 * E.swift(pr(t, reach[i - 1], reach[i]));
+    place(a.line, 72, 643.16, end - 72, 2); a.line.style.opacity = fade.toFixed(3);
+    a.nodes.forEach((nd, k) => {
+      const s0 = T.steps[k], nxt = k < 6 ? T.steps[k + 1] : 2.45;
+      const appear = E.over(pr(t, s0 - 0.3 * (k === 0) - 0.04, s0 + 0.26));
+      const visit = E.out(pr(t, s0 - 0.04, s0 + 0.1)) * (1 - E.out(pr(t, nxt, nxt + 0.18)));
+      const done = k < 2 ? E.out(pr(t, T.states[k], T.states[k] + 0.12)) : 0;
+      const cur = Math.max(visit, k === 2 ? E.out(pr(t, T.states[2], T.states[2] + 0.12)) : 0);
+      const ts = k < 3 ? T.states[k] : 99;
+      const pulse = 1 + 0.2 * bump(pr(t, ts, ts + 0.28)) * (1 - pr(t, ts + 0.14, ts + 0.28));
+      styleNode(nd, cur, done, appear * pulse, Math.min(1, appear * 4) * fade);
+    });
+  }
+  // hook copy
+  const hk = t < T.impact + 0.05; show(a.hk, hk);
+  if (hk) {
+    animWords(a.topW, t, -0.32, { tout: 2.38, stagger: 0.07 });
+    const pc = E.out(pr(t, -0.3, 0.2)), qc = E.exit(pr(t, 2.4, 2.68));
+    a.count.style.opacity = (pc * (1 - qc)).toFixed(3);
+    a.count.style.transform = `translate(0px,${px((1 - pc) * 24 - qc * 28)})`;
+    a.odoIn.style.transform = `translate(0px,${px(-26 * hookStep(t))})`;
+    a.words.forEach((e, i) => {
+      const s0 = T.steps[i] - (i === 0 ? 0.3 : 0.02), nxt = i < 6 ? T.steps[i + 1] - 0.11 : 2.4;
+      const p = E.out(pr(t, s0, s0 + 0.26)), q = E.swift(pr(t, nxt, nxt + 0.11));
+      const on = p > 0 && q < 1; show(e, on);
+      if (on) {
+        e.style.opacity = (p * (1 - q)).toFixed(3);
+        e.style.transform = `translate(0px,${px((1 - p) * 56 - q * 48)})`;
+        const b = (1 - p) * 16 + q * 12; e.style.filter = b > 0.05 ? `blur(${b.toFixed(2)}px)` : 'none';
+      }
+    });
+    animWords(a.h1W, t, T.head[0] - 0.08, { tout: 3.80, dy: 60, blur: 18, stagger: 0.09 });
+    animWords(a.h2W, t, T.head[1] - 0.08, { tout: 3.84, dy: 60, blur: 18, stagger: 0.09 });
+  }
+  // overview copy
+  show(a.copy.c, t >= T.sheet);
+  if (t >= T.sheet) animCopy(a.copy, t, T.sheet + 0.25, null);
+
+  // cursor: lands on "Voir mon dossier →" and clicks
+  const curOn = t > 8.5 && t < 10.05;
+  drawCursor(a.cur, curOn ? cursorState(c, [[8.55, [760, 600]], [9.3, L.linkPt, E.snappy]], [T.click1], t, 1 - pr(t, 9.85, 10.02)) : null);
+}
+
+function renderD(t) {
+  const d = S.D, c = cam(CAM_D, t); applyCam(d.plane, c);
+  // progress bars fill to their real values
+  const barsOn = t < 11.6;
+  d.bars.forEach(({ cover, fill, b }, i) => {
+    show(cover, barsOn); show(fill, barsOn);
+    if (barsOn) fill.style.width = px(b.fill * E.out(pr(t, T.bars + 0.12 * i, T.bars + 0.12 * i + 1.0)));
+  });
+  // hover lift (real hover state) then selection (real selected state + filtered table)
+  const sel = E.out(pr(t, T.click2 + 0.03, T.click2 + 0.2));
+  const hov = E.out(pr(t, 11.78, 11.93)) * (1 - sel);
+  d.hover.style.opacity = hov.toFixed(3); show(d.hover, hov > 0.001);
+  d.sel.style.opacity = sel.toFixed(3); show(d.sel, sel > 0.001);
+  d.rows.forEach((e, i) => {
+    const tr = T.rows[i], p = E.snappy(pr(t, tr, tr + 0.55));
+    e.style.opacity = E.out(pr(t, tr, tr + 0.3)).toFixed(3);
+    e.style.transform = `translate(${px((1 - p) * 38)},0px)`;
+    const b = (1 - p) * 8; e.style.filter = b > 0.05 ? `blur(${b.toFixed(2)}px)` : 'none';
+  });
+  animCopy(d.copy, t, T.wipes[0] + 0.12, null);
+  const curOn = t > 11.15 && t < 12.9;
+  drawCursor(d.cur, curOn ? cursorState(c, [[11.2, [560, 760]], [11.85, L.folderPt, E.snappy], [12.25, L.folderPt, E.lin], [12.9, [170, 650], E.smooth]], [T.click2], t, 1 - pr(t, 12.45, 12.85)) : null);
+}
+
+function renderC(t) {
+  const k = S.C, c = cam(CAM_C, t); applyCam(k.plane, c);
+  k.press.style.opacity = (0.2 * E.out(pr(t, T.click3, T.click3 + 0.06)) * (1 - pr(t, T.click3 + 0.1, T.click3 + 0.28))).toFixed(3);
+  animCopy(k.copy, t, T.wipes[1] + 0.12, null);
+  const curOn = t > 15.5 && t < 17.6;
+  drawCursor(k.cur, curOn ? cursorState(c, [[15.55, [560, 520]], [16.3, L.dlPt, E.snappy]], [T.click3], t, 1 - pr(t, 17.2, 17.5)) : null);
+}
+
+function renderM(t) {
+  const m = S.M, c = cam(CAM_M, t); applyCam(m.plane, c);
+  m.bub.forEach((e, i) => {
+    const tb = T.bubbles[i], p = E.snappy(pr(t, tb, tb + 0.5));
+    e.style.opacity = E.out(pr(t, tb, tb + 0.22)).toFixed(3);
+    e.style.transform = `translate(0px,${px((1 - p) * 26)}) scale(${(0.9 + 0.1 * p).toFixed(4)})`;
+    const b = (1 - p) * 6; e.style.filter = b > 0.05 ? `blur(${b.toFixed(2)}px)` : 'none';
+  });
+  const f = E.out(pr(t, T.click4 + 0.03, T.click4 + 0.16));
+  m.focus.style.opacity = f.toFixed(3); show(m.focus, f > 0.001);
+  const s = E.smooth(pr(t, T.spot + 0.05, T.spot + 0.6));
+  m.spot.style.boxShadow = s > 0.002 ? `0 0 0 3000px rgba(6,11,9,${(0.58 * s).toFixed(3)})` : 'none';
+  animCopy(m.copy, t, T.wipes[2] + 0.12, 21.62);
+  show(m.copy2.c, t > 21.8);
+  if (t > 21.8) animCopy(m.copy2, t, 21.86, null);
+  const curOn = t > 19.9 && t < 21.4;
+  drawCursor(m.cur, curOn ? cursorState(c, [[19.95, [600, 900]], [20.4, L.inputPt, E.snappy]], [T.click4], t, 1 - pr(t, 21.0, 21.3)) : null);
+}
+
+const CAM_F = camKeys([
+  [23.70, [360, 643.16, 1.5, 540, 965]],
+  [24.15, [360, 643.16, 1.5, 540, 965], E.lin],
+  [25.00, [264, 643.16, 2.4, 470, 1010], E.smooth]
+]);
+function renderF(t) {
+  const f = S.F, cf = cam(CAM_F, t); applyCam(f.plane, cf);
+  // the student's real journey, then everything folds into the current step
+  const col = E.smooth(pr(t, T.collapse, T.collapse + 0.55));
+  const lineL = lerp(72, HX(2), col), lineR = lerp(648, HX(2), col);
+  place(f.line, lineL, 643.16, Math.max(0, lineR - lineL), 2);
+  f.line.style.opacity = (1 - pr(t, T.collapse + 0.35, T.collapse + 0.55)).toFixed(3);
+  const handoff = T.collapse + 0.4;
+  f.nodes.forEach((nd, k) => {
+    const done = k < 2 ? 1 : 0, cur = k === 2 ? 1 : 0;
+    if (k === 2) { show(nd.n, t < handoff); styleNode(nd, 1, 0, 1, 1); return; }
+    const x = lerp(HX(k), HX(2), col) - 15;
+    nd.n.style.left = px(x);
+    styleNode(nd, cur, done, 1 - 0.45 * col, 1 - pr(t, T.collapse + 0.2, T.collapse + 0.5));
+  });
+  // node -> CTA
+  const on = t >= handoff; show(f.cta, on);
+  if (on) {
+    const mv = E.smooth(pr(t, handoff, T.morph + 0.05));
+    const mo = E.snappy(pr(t, T.morph, T.morph + 0.55));
+    const c0 = cam(CAM_F, handoff), [hx, hy] = toScreen(c0, HX(2), NY);
+    const cx = lerp(hx, 540, mv), cy = lerp(hy, 1150, mv);
+    const dia = lerp(30 * c0.z, 108, mv);
+    const w = lerp(dia, f.ctaW, mo), h = dia, r = lerp(dia / 2, 24, mo);
+    const press = E.out(pr(t, T.click5, T.click5 + 0.06)) * (1 - E.smooth(pr(t, T.click5 + 0.08, T.click5 + 0.26)));
+    place(f.cta, cx - w / 2, cy - h / 2, w, h);
+    f.cta.style.borderRadius = px(r);
+    f.cta.style.transform = `scale(${(1 - 0.03 * press).toFixed(4)})`;
+    const cm = E.smooth(pr(t, T.morph, T.morph + 0.42));
+    f.cta.style.background = rgb(mixc(COL.cur, [87, 213, 59], cm));
+    const halo = 4.5 * c0.z * (1 - pr(t, T.morph, T.morph + 0.2));
+    f.cta.style.boxShadow = halo > 0.02 ? `0 0 0 ${px(halo)} rgb(31,58,42)` : 'none';
+    f.ctaNum.style.opacity = (1 - pr(t, T.morph - 0.05, T.morph + 0.1)).toFixed(3);
+    f.ctaNum.style.transform = `translate(${px(w / 2 - 5.5)},${px(h / 2 - 9)}) scale(${(dia / 45).toFixed(3)})`; f.ctaNum.style.transformOrigin = '5.5px 9px';
+    place(f.label, (w - f.labelW) / 2, 0, null, h);
+    animWords(f.lw, t, T.morph + 0.28, { stagger: 0.05, dy: 26, blur: 10, dur: 0.5 });
+  }
+  // brand lockup on the signature accent
+  const pl = E.out(pr(t, T.accent, T.accent + 0.7));
+  f.logo.style.opacity = pl.toFixed(3);
+  f.logo.style.transform = `translate(0px,${px((1 - pl) * -30)}) scale(${(0.96 + 0.04 * pl).toFixed(4)})`;
+  const lb = (1 - pl) * 14; f.logo.style.filter = lb > 0.05 ? `blur(${lb.toFixed(2)}px)` : 'none';
+  animWords(f.t1W, t, T.accent + 0.14, { stagger: 0.05 });
+  animWords(f.t2W, t, T.accent + 0.3, { stagger: 0.05 });
+  const pu = E.out(pr(t, T.accent + 0.5, T.accent + 1.0));
+  f.url.style.opacity = pu.toFixed(3); f.url.style.transform = `translate(0px,${px((1 - pu) * 20)})`;
+  f.group.style.transform = `scale(${(1 + 0.018 * E.lin(pr(t, T.accent, DUR))).toFixed(5)})`;
+  // cursor presses the CTA
+  const curOn = t > 27.0;
+  const id = { cx: 0, cy: 0, z: 1, ax: 0, ay: 0 };
+  drawCursor(f.cur, curOn ? cursorState(id, [[27.05, [980, 1560]], [27.6, [720, 1166], E.snappy]], [T.click5], t, 1) : null);
+  if (curOn) { const st = cursorState(id, [[27.05, [980, 1560]], [27.6, [720, 1166], E.snappy]], [T.click5], t, 1); st.s = 1.3; drawCursor(f.cur, st); }
+}
+
+/* ------------------------------------------------------------------ seek */
+const RENDER = { A: renderA, D: renderD, C: renderC, M: renderM, F: renderF };
+const SPAN = { A: [0, T.wipes[0] + 0.3], D: [T.wipes[0] - 0.28, T.wipes[1] + 0.3], C: [T.wipes[1] - 0.28, T.wipes[2] + 0.3], M: [T.wipes[2] - 0.28, T.wipes[3] + 0.3], F: [T.wipes[3] - 0.28, DUR + 1] };
+function seek(t) {
+  t = cl(t, 0, DUR - 1e-6);
+  for (const id of Object.keys(SPAN)) {
+    const sc = S[id], on = t >= SPAN[id][0] && t < SPAN[id][1];
+    show(sc.el, on);
+    if (on) { sc.el.style.clipPath = 'none'; sc.el.style.transform = 'none'; sc.el.style.filter = 'none'; RENDER[id](t); }
+  }
+  let seedOn = false, ringOn = false;
+  for (const w of WIPES) {
+    if (t < w.W - 0.42 || t >= w.W + 0.3) continue;
+    const [ox, oy] = w.origin(), z = w.z();
+    const seedR = 15 * z + 4.5 * z;
+    const rmax = Math.max(Math.hypot(ox, oy), Math.hypot(1080 - ox, oy), Math.hypot(ox, 1920 - oy), Math.hypot(1080 - ox, 1920 - oy)) + 30;
+    const p = wipeP(w, t), R = lerp(seedR, rmax, E.wipe(p));
+    const pop = E.over(pr(t, w.W - 0.42, w.W - 0.3));
+    const sr = seedR * pop;
+    if (p < 1 && sr > 0.5 && p < 0.35) {
+      seedOn = true;
+      place(S.seed, ox - sr, oy - sr, 2 * sr, 2 * sr);
+      S.seed.style.opacity = (1 - pr(p, 0.05, 0.3)).toFixed(3);
+      S.seed.style.boxShadow = 'none';
+    }
+    const to = S[w.to].el, from = S[w.from].el;
+    if (t >= w.W - 0.28) {
+      to.style.clipPath = p < 1 ? `circle(${px(R)} at ${px(ox)} ${px(oy)})` : 'none';
+      from.style.transformOrigin = `${px(ox)} ${px(oy)}`;
+      from.style.transform = `scale(${(1 - 0.05 * E.inq(p)).toFixed(4)})`;
+      from.style.filter = `brightness(${(1 - 0.4 * p).toFixed(3)})`;
+      if (p > 0 && p < 1) { ringOn = true; place(S.ring, ox - R, oy - R, 2 * R, 2 * R); S.ring.style.opacity = (1 - pr(p, 0.62, 1)).toFixed(3); }
+    } else {
+      to.style.clipPath = 'circle(0px at 0px 0px)';
+    }
+  }
+  show(S.seed, seedOn); show(S.ring, ringOn);
+}
+window.seek = seek;
+window.T = T;
+
+/* ------------------------------------------------------------------ soundtrack (Web Audio, rendered offline, same timeline) */
+function mulberry32(a) { return function () { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+async function renderAudio() {
+  const SR = 48000, N = SR * DUR;
+  const ac = new OfflineAudioContext(2, N, SR);
+  const R = mulberry32(20261207);
+  const master = ac.createGain(); master.gain.value = 0.9;
+  const comp = ac.createDynamicsCompressor();
+  comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.22;
+  const fade = ac.createGain();
+  fade.gain.setValueAtTime(1, 0); fade.gain.setValueAtTime(1, 29.2); fade.gain.linearRampToValueAtTime(0.0, 29.99);
+  master.connect(comp); comp.connect(fade); fade.connect(ac.destination);
+  const drums = ac.createGain(); drums.gain.value = 0.85; drums.connect(master);
+  const music = ac.createGain(); music.gain.value = 0.8; music.connect(master);
+  const fx = ac.createGain(); fx.gain.value = 1.0; fx.connect(master);
+  // reverb (seeded impulse response)
+  const rev = ac.createConvolver(); rev.normalize = false;
+  { const len = Math.floor(SR * 2.8), b = ac.createBuffer(2, len, SR), pre = Math.floor(SR * 0.018);
+    for (let ch = 0; ch < 2; ch++) { const dd = b.getChannelData(ch); let lp = 0; for (let i = pre; i < len; i++) { const x = (i - pre) / (len - pre); const n = R() * 2 - 1; lp += (n - lp) * (0.6 - 0.45 * x); dd[i] = lp * Math.pow(1 - x, 2.4) * Math.exp(-x * 2.2) * 0.42; } }
+    rev.buffer = b; }
+  const revOut = ac.createGain(); revOut.gain.value = 0.55; rev.connect(revOut); revOut.connect(master);
+  const send = (node, amt) => { const g = ac.createGain(); g.gain.value = amt; node.connect(g); g.connect(rev); };
+  const nb = ac.createBuffer(1, SR * 4, SR); { const dd = nb.getChannelData(0); for (let i = 0; i < dd.length; i++) dd[i] = R() * 2 - 1; }
+  const noise = (t, dur) => { const s = ac.createBufferSource(); s.buffer = nb; s.loop = true; s.start(t, R() * 3); s.stop(t + dur); return s; };
+  const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.00001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.00001, t + a + d); };
+  const filt = (type, f, q) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q != null) b.Q.value = q; return b; };
+  const panner = (p) => { const s = ac.createStereoPanner(); s.pan.value = p; return s; };
+
+  function kick(t, v = 1) {
+    const o = ac.createOscillator(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(52, t + 0.09); o.frequency.exponentialRampToValueAtTime(41, t + 0.38);
+    const g = ac.createGain(); env(g, t, 0.003, 0.9 * v, 0.4); o.connect(g); g.connect(drums); o.start(t); o.stop(t + 0.46);
+    const n = noise(t, 0.03), hp = filt('highpass', 1800), ng = ac.createGain(); env(ng, t, 0.001, 0.1 * v, 0.012); n.connect(hp); hp.connect(ng); ng.connect(drums);
+  }
+  function clap(t, v = 1) {
+    for (let i = 0; i < 3; i++) {
+      const tt = t + i * 0.011, n = noise(tt, 0.3), bp = filt('bandpass', 1650, 0.9), g = ac.createGain();
+      env(g, tt, 0.001, (i === 2 ? 0.42 : 0.3) * v, i === 2 ? 0.17 : 0.012); n.connect(bp); bp.connect(g); g.connect(drums); if (i === 2) send(g, 0.22);
+    }
+    const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(210, t); o.frequency.exponentialRampToValueAtTime(150, t + 0.06);
+    const g = ac.createGain(); env(g, t, 0.002, 0.14 * v, 0.08); o.connect(g); g.connect(drums); o.start(t); o.stop(t + 0.15);
+  }
+  function hat(t, v = 1, open = false) {
+    const n = noise(t, open ? 0.45 : 0.09), hp = filt('highpass', 7600), pk = filt('peaking', 10500); pk.gain.value = 5;
+    const g = ac.createGain(); env(g, t, 0.001, 0.12 * v, open ? 0.3 : 0.04); const pn = panner(0.18);
+    n.connect(hp); hp.connect(pk); pk.connect(g); g.connect(pn); pn.connect(drums);
+  }
+  function bass(t, m, dur, v = 1) {
+    const f = mtof(m), o = ac.createOscillator(); o.frequency.value = f;
+    const o2 = ac.createOscillator(); o2.type = 'triangle'; o2.frequency.value = f * 2; const g2 = ac.createGain(); g2.gain.value = 0.16; o2.connect(g2);
+    const lp = filt('lowpass', 520), g = ac.createGain();
+    g.gain.setValueAtTime(0.00001, t); g.gain.exponentialRampToValueAtTime(0.4 * v, t + 0.012); g.gain.setValueAtTime(0.4 * v, t + Math.max(0.02, dur - 0.05)); g.gain.exponentialRampToValueAtTime(0.00001, t + dur + 0.07);
+    o.connect(lp); g2.connect(lp); lp.connect(g); g.connect(music); o.start(t); o2.start(t); o.stop(t + dur + 0.1); o2.stop(t + dur + 0.1);
+  }
+  function pad(t0, t1, notes, v = 1, att = 0.3, rel = 0.7, cut = 1500) {
+    notes.forEach((m) => [-7, 7].forEach((dc) => {
+      const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = dc + (R() - 0.5) * 4;
+      const lp = filt('lowpass', cut, 0.4), g = ac.createGain(), pn = panner(dc > 0 ? 0.38 : -0.38);
+      g.gain.setValueAtTime(0.00001, t0); g.gain.linearRampToValueAtTime(0.018 * v, t0 + att); g.gain.setValueAtTime(0.018 * v, t1); g.gain.exponentialRampToValueAtTime(0.00001, t1 + rel);
+      o.connect(lp); lp.connect(g); g.connect(pn); pn.connect(music); send(pn, 0.3); o.start(t0); o.stop(t1 + rel + 0.05);
+    }));
+  }
+  function fm(t, m, v = 1, dur = 1, ratio = 2, index = 2, pan = 0, rv = 0.3, bus = music) {
+    const f = mtof(m), c = ac.createOscillator(); c.frequency.value = f;
+    const mo = ac.createOscillator(); mo.frequency.value = f * ratio; const mg = ac.createGain();
+    mg.gain.setValueAtTime(f * index, t); mg.gain.exponentialRampToValueAtTime(f * 0.04, t + dur * 0.6); mo.connect(mg); mg.connect(c.frequency);
+    const g = ac.createGain(); env(g, t, 0.003, 0.2 * v, dur); const pn = panner(pan);
+    c.connect(g); g.connect(pn); pn.connect(bus); if (rv) send(pn, rv); c.start(t); mo.start(t); c.stop(t + dur + 0.1); mo.stop(t + dur + 0.1);
+  }
+  const bell = (t, m, v = 1, dur = 2.4, pan = 0) => { fm(t, m, v, dur, 3.5, 1.5, pan, 0.45, fx); fm(t, m + 12, 0.3 * v, dur * 0.55, 2, 0.7, pan, 0.4, fx); };
+  function tick(t, f = 2600, v = 1, pan = 0) {
+    const o = ac.createOscillator(); o.frequency.value = f; const g = ac.createGain(); env(g, t, 0.001, 0.06 * v, 0.03); const pn = panner(pan);
+    o.connect(g); g.connect(pn); pn.connect(fx); o.start(t); o.stop(t + 0.06);
+    const n = noise(t, 0.012), hp = filt('highpass', 4200), ng = ac.createGain(); env(ng, t, 0.0005, 0.05 * v, 0.006); n.connect(hp); hp.connect(ng); ng.connect(pn);
+  }
+  const click = (t, v = 1) => { tick(t, 1850, 1.5 * v); tick(t + 0.08, 2350, 0.8 * v); };
+  function pop(t, f = 520, v = 1, pan = 0) {
+    const o = ac.createOscillator(); o.frequency.setValueAtTime(f * 0.7, t); o.frequency.exponentialRampToValueAtTime(f * 1.45, t + 0.05);
+    const g = ac.createGain(); env(g, t, 0.004, 0.15 * v, 0.12); const pn = panner(pan);
+    o.connect(g); g.connect(pn); pn.connect(fx); send(pn, 0.15); o.start(t); o.stop(t + 0.2);
+  }
+  function whoosh(tc, dur, v = 1, f0 = 260, f1 = 2600, f2 = 480, p0 = -0.6, p1 = 0.6) {
+    const t0 = tc - dur * 0.6, t1 = tc + dur * 0.4, n = noise(t0, dur + 0.05), bp = filt('bandpass', f0, 1.1);
+    bp.frequency.setValueAtTime(f0, t0); bp.frequency.exponentialRampToValueAtTime(f1, tc); bp.frequency.exponentialRampToValueAtTime(f2, t1);
+    const g = ac.createGain(); g.gain.setValueAtTime(0.00001, t0); g.gain.exponentialRampToValueAtTime(0.3 * v, tc); g.gain.exponentialRampToValueAtTime(0.00001, t1);
+    const pn = ac.createStereoPanner(); pn.pan.setValueAtTime(p0, t0); pn.pan.linearRampToValueAtTime(p1, t1);
+    n.connect(bp); bp.connect(g); g.connect(pn); pn.connect(fx); send(pn, 0.2);
+  }
+  function riser(t0, t1, v = 1) {
+    const n = noise(t0, t1 - t0 + 0.02), bp = filt('bandpass', 300, 1.5);
+    bp.frequency.setValueAtTime(300, t0); bp.frequency.exponentialRampToValueAtTime(7000, t1);
+    const g = ac.createGain(); g.gain.setValueAtTime(0.00001, t0); g.gain.exponentialRampToValueAtTime(0.2 * v, t1 - 0.02); g.gain.linearRampToValueAtTime(0.00001, t1);
+    n.connect(bp); bp.connect(g); g.connect(fx); send(g, 0.25);
+    const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(mtof(50), t0); o.frequency.exponentialRampToValueAtTime(mtof(74), t1);
+    const lp = filt('lowpass', 400); lp.frequency.setValueAtTime(400, t0); lp.frequency.exponentialRampToValueAtTime(3200, t1);
+    const og = ac.createGain(); og.gain.setValueAtTime(0.00001, t0); og.gain.exponentialRampToValueAtTime(0.045 * v, t1 - 0.02); og.gain.linearRampToValueAtTime(0.00001, t1);
+    o.connect(lp); lp.connect(og); og.connect(fx); o.start(t0); o.stop(t1 + 0.02);
+  }
+  function impact(t, v = 1) {
+    const o = ac.createOscillator(); o.frequency.setValueAtTime(96, t); o.frequency.exponentialRampToValueAtTime(30, t + 1.2);
+    const g = ac.createGain(); env(g, t, 0.004, 0.85 * v, 1.6); o.connect(g); g.connect(master); o.start(t); o.stop(t + 1.7);
+    kick(t, 1.1 * v);
+    const n = noise(t, 1.6), lp = filt('lowpass', 5000); lp.frequency.setValueAtTime(5200, t); lp.frequency.exponentialRampToValueAtTime(260, t + 1.2);
+    const ng = ac.createGain(); env(ng, t, 0.002, 0.24 * v, 1.3); n.connect(lp); lp.connect(ng); ng.connect(fx); send(ng, 0.6);
+  }
+
+  const CH = { D: [50, 54, 57, 61, 64], Bm: [47, 50, 54, 57, 61], G: [43, 50, 54, 57, 59], A69: [45, 52, 54, 59, 61], Aadd9: [45, 52, 57, 59, 61], Asus: [45, 50, 52, 57] };
+  const ROOT = { D: 38, Bm: 35, G: 31, A69: 33, Aadd9: 33, Asus: 33 };
+  const PROG = [[6, 'D'], [8, 'Bm'], [10, 'G'], [12, 'A69'], [14, 'D'], [16, 'Bm'], [18, 'G'], [20, 'Aadd9'], [22, 'Bm']];
+
+  /* --- 0-4 s hook: clock pulse, drone, one pluck per journey step, IV-V into the impact --- */
+  for (let t = 0; t < 3.0; t += 0.25) tick(t, (t * 4) % 2 === 0 ? 3200 : 2600, (t * 4) % 2 === 0 ? 0.55 : 0.3, ((t * 4) % 2 ? 0.25 : -0.25));
+  { const o = ac.createOscillator(); o.frequency.value = mtof(38); const o2 = ac.createOscillator(); o2.type = 'triangle'; o2.frequency.value = mtof(45);
+    const lp = filt('lowpass', 220); lp.frequency.setValueAtTime(220, 0); lp.frequency.exponentialRampToValueAtTime(900, 3.9);
+    const g = ac.createGain(); g.gain.setValueAtTime(0.00001, 0); g.gain.exponentialRampToValueAtTime(0.16, 3.85); g.gain.linearRampToValueAtTime(0.00001, 3.965);
+    const g2 = ac.createGain(); g2.gain.value = 0.35; o2.connect(g2); o.connect(lp); g2.connect(lp); lp.connect(g); g.connect(music); o.start(0); o2.start(0); o.stop(4); o2.stop(4); }
+  const STEPN = [74, 76, 78, 81, 83, 86, 88];
+  T.steps.forEach((s, i) => { fm(Math.max(0, s), STEPN[i], 0.95, 0.75, 2, 1.8, -0.36 + 0.12 * i, 0.32); kick(Math.max(0, s), 0.22); });
+  pad(T.head[0], T.head[0] + 0.45, CH.G, 1.2, 0.01, 0.5, 1800); kick(T.head[0], 0.55); bell(T.head[0], 79, 0.6, 1.4);
+  pad(T.head[1], T.head[1] + 0.9, CH.A69, 1.2, 0.01, 0.2, 1800); kick(T.head[1], 0.55); bell(T.head[1], 81, 0.6, 1.4);
+  fm(T.states[0], 78, 0.8, 0.6, 2, 1.6, -0.2, 0.3); fm(T.states[1], 81, 0.8, 0.6, 2, 1.6, 0, 0.3); fm(T.states[2], 86, 0.95, 0.9, 2, 1.8, 0.2, 0.35);
+  riser(3.0, 3.965, 0.9);
+
+  /* --- 4 s impact: the dashboard opens --- */
+  impact(T.impact, 1);
+  pad(T.impact, 5.7, CH.D, 1.5, 0.02, 1.2, 2400);
+  bell(T.impact, 74, 0.9, 3.0); fm(T.impact, 62, 0.8, 2.2, 1, 1.2, 0, 0.5);
+  whoosh(T.impact + 0.18, 0.6, 0.5, 2200, 700, 260, 0.2, -0.2);
+  T.cards.forEach((c, i) => tick(c, [2200, 2470, 2770, 3100][i], 0.9, -0.3 + 0.2 * i));
+  whoosh(T.sheet + 0.3, 0.8, 0.45, 300, 1700, 380, -0.3, 0.3);
+
+  /* --- 6-24 s groove --- */
+  const chordAt = (t) => { let c = 'D'; for (const [s, n] of PROG) if (t >= s) c = n; return c; };
+  for (let b = 6; b < 24; b += 2) {
+    const ch = chordAt(b), thin = b >= 18 && b < 20, r = ROOT[ch];
+    if (!thin) { kick(b, 0.95); kick(b + 0.75, 0.55); kick(b + 1.0, 0.8); clap(b + 0.5, 0.75); clap(b + 1.5, 0.8); }
+    for (let i = 0; i < 8; i++) hat(b + i * 0.25, (i % 2 ? 0.75 : 0.42) * (thin ? 0.8 : 1));
+    [0.375, 1.375, 1.875].forEach((o) => hat(b + o, 0.26));
+    if (b >= 22) for (let i = 0; i < 8; i++) hat(b + 0.125 + i * 0.25, 0.22 + 0.1 * (b - 22 + i / 8));
+    if (((b - 6) / 2) % 2 === 1) hat(b + 1.75, 0.45, true);
+    bass(b, r, 0.6, thin ? 0.75 : 1); bass(b + 0.75, r, 0.2, 0.75); bass(b + 1.0, r, 0.42); bass(b + 1.5, r + 7, 0.4, 0.85);
+    pad(b, b + 2, CH[ch], 1, 0.25, 0.45);
+    if (!thin) { const arp = CH[ch].slice(1).map((m) => m + 12); const pat = [0, 1, 2, 3, 2, 1, 0, 2];
+      for (let i = 0; i < 16; i++) fm(b + i * 0.125, arp[pat[i % 8]], 0.32 + 0.08 * (i % 4 === 0), 0.22, 2, 1.1, i % 2 ? 0.28 : -0.28, 0.25); }
+  }
+  clap(19.75, 0.45); clap(19.875, 0.6);
+  riser(23.25, 23.97, 0.6);
+
+  /* --- UI sounds, locked to the picture --- */
+  click(T.click1); click(T.click2); click(T.click3); click(T.click4, 0.8);
+  T.wipes.forEach((w, i) => { whoosh(w, 0.72, 0.7); bell(w, [86, 88, 90, 93][i], 0.55, 1.6, [-0.2, 0.2, -0.1, 0.1][i]); });
+  { const o = ac.createOscillator(); o.frequency.setValueAtTime(660, T.bars); o.frequency.exponentialRampToValueAtTime(1320, T.bars + 1.0);
+    const g = ac.createGain(); g.gain.setValueAtTime(0.00001, T.bars); g.gain.exponentialRampToValueAtTime(0.03, T.bars + 0.3); g.gain.exponentialRampToValueAtTime(0.00001, T.bars + 1.1);
+    o.connect(g); g.connect(fx); send(g, 0.3); o.start(T.bars); o.stop(T.bars + 1.15); }
+  T.rows.forEach((r, i) => tick(r, 2300 + 300 * i, 0.8, 0.2));
+  pop(T.bubbles[0], 640, 1, 0.35); pop(T.bubbles[1], 500, 1, -0.35); pop(T.bubbles[2], 700, 1, 0.35);
+  bell(T.spot + 0.05, 81, 0.45, 1.8); whoosh(T.spot + 0.25, 0.5, 0.25, 1500, 400, 200, 0.2, -0.2);
+
+  /* --- 24-30 s: fold, rise, signature --- */
+  impact(T.wipes[3], 0.4);
+  pad(24.0, 25.9, CH.G.concat([66]), 0.9, 0.4, 0.3, 1200);
+  whoosh(T.collapse + 0.35, 0.6, 0.45, 2600, 700, 220, 0.5, -0.5);
+  riser(24.4, 25.965, 0.75);
+  tick(T.morph, 2600, 0.6);
+  impact(T.accent, 0.62);
+  [[0, 81], [1 / 6, 86], [2 / 6, 90]].forEach(([o, m], i) => { bell(T.accent + o, m, 1.05, i === 2 ? 3.6 : 2.6, -0.15 + 0.15 * i); fm(T.accent + o, m - 12, 0.6, 1.6, 2, 1.4, -0.15 + 0.15 * i, 0.4); });
+  pad(T.accent, 29.3, CH.D.concat([69]), 1.4, 0.05, 0.9, 2400);
+  bass(T.accent, 38, 3.0, 0.85);
+  click(T.click5, 0.6);
+
+  const buf = await ac.startRendering();
+  const Lc = buf.getChannelData(0), Rc = buf.getChannelData(1);
+  let peak = 0; for (let i = 0; i < Lc.length; i++) peak = Math.max(peak, Math.abs(Lc[i]), Math.abs(Rc[i]));
+  const k = peak > 0.89 ? 0.89 / peak : 1;
+  const pcm = new Int16Array(Lc.length * 2);
+  for (let i = 0; i < Lc.length; i++) { pcm[2 * i] = Math.round(cl(Lc[i] * k, -1, 1) * 32767); pcm[2 * i + 1] = Math.round(cl(Rc[i] * k, -1, 1) * 32767); }
+  const bytes = new Uint8Array(pcm.buffer); let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return { sampleRate: SR, channels: 2, peak, b64: btoa(s) };
+}
+window.renderAudio = renderAudio;
+
+/* ------------------------------------------------------------------ boot */
+window.ready = (async () => {
+  for (const k of Object.keys(A)) { const r = await fetch(A[k].src); A[k].url = URL.createObjectURL(await r.blob()); }
+  build();
+  await Promise.all(['700 100px "Bricolage Grotesque"', '600 30px "Plus Jakarta Sans"', '700 30px "Plus Jakarta Sans"'].map((f) => document.fonts.load(f, 'ÉéèàçA’z0123456789')));
+  await document.fonts.ready;
+  await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
+  measure();
+  seek(0);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  return true;
+})();
+</script>
+</body>
+</html>
