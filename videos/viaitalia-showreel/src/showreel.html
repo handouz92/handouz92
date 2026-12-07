@@ -247,7 +247,7 @@ function build() {
   a.plane = mk('div', 'plane', a.win);
   a.ui = mk('div', 'abs', a.plane, { left: '-2000px', top: '-2000px', width: '4720px', height: '5400px' });
   mk('div', 'abs', a.ui, { width: '4720px', height: '5400px', background: 'var(--page)' });
-  a.uiIn = mk('div', 'abs', a.ui, { left: '2000px', top: '2000px', width: '720px', height: '1400px' });
+  a.uiIn = mk('div', 'abs', a.ui, { left: '2000px', top: '2000px', width: '720px', height: A.A_bp.h + 'px' });
   plate(a.uiIn, 'A_bp');
   a.cards = L.stats.map(([x, y, w, h]) => { const c = cutout(a.uiIn, 'A_cards', x, y, w, h, 20); c.style.transformOrigin = '50% 50%'; return c; });
   a.line = mk('div', 'abs', a.plane, { top: '643.16px', height: '2px', background: 'var(--track)' });

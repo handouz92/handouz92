@@ -22,7 +22,10 @@ of *Mon parcours*). It carries the story from beginning to end:
 | 24–30 s | Final | The journey folds into the current node, which becomes *Commencez votre candidature →*; logo, *Votre moyen le plus simple d'étudier en Italie.*, viaitalia.agency; signature accent at 26.0 s |
 
 Everything on screen comes from the live product: night-mode captures of the logged-in dashboard at 720 css px (its own tablet-portrait layout) and 3× DPR.
-There is no invented UI, data or statistics. Payments are not featured, because this account has no payment data.
+There is no invented UI. One exception on the data side, requested by the client: the test account has no payments, so the
+capture amends the dashboard API response in the browser only (4 000 DT agreed fees, one recorded payment of 3 000 DT).
+The site's own components then render *Payé / Restant* as 3 000 DT / 1 000 DT and the *Paiement* section (75 % réglé).
+Nothing is written to the backend. Amounts use the thousands space of the site's own marketing copy ("2 400 DT").
 Privacy: another student's dossier card and a transient API error banner were hidden at capture time.
 
 ## Brand (verified from the site and the dashboard)
@@ -40,6 +43,7 @@ The signature is a three-note bell motif (A5–D6–F♯6) at 26.0 s. UI ticks, 
 ```bash
 npm install                                    # fontsource fonts
 VI_EMAIL=... VI_PASS=... node scripts/capture.js   # optional: re-capture the dashboard (read-only)
+# ONLY=accueil VI_EMAIL=... VI_PASS=... node scripts/capture.js   # re-capture just the Accueil plates
 python3 scripts/prep_assets.py                 # optional: PNG captures -> WebP plates
 node scripts/build.mjs                         # -> dist/viaitalia-showreel.html (single file)
 node scripts/stills.mjs 4.4 9.4 28             # review frames -> out/stills/

@@ -6,6 +6,12 @@
 // Nothing is submitted to the site: the script only logs in, navigates, hovers, focuses and clicks a folder card.
 // Redactions (privacy, not content changes): another person's dossier card is hidden, and the
 // contract page's status-error banner is hidden (it is an error state, not a feature).
+// Demo figures (requested by the client): the test account has no payments, so the dashboard API
+// response is amended in this browser only -- 4 000 DT agreed fees, one recorded payment of 3 000 DT --
+// and the site's own components render the card ("3 000 DT" / "Restant dû : 1 000 DT") and the
+// Paiement section from it. Nothing is written to the backend. Amounts get the thousands space the
+// site's own marketing copy uses ("2 400 DT").
+// ONLY=accueil re-captures just the Accueil plates and merges them into the existing layout.json.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -26,6 +32,18 @@ const box = (el) => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: W, height: 1400 }, deviceScaleFactor: DPR });
   await ctx.addInitScript(() => { try { localStorage.setItem('viatalia-theme', 'dark'); } catch (e) {} });
+  const DEMO = { agreedFees: 4000, paid: 3000 };
+  await ctx.route('**/api/student/dashboard', async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    const d = body && body.data;
+    if (d) {
+      d.dossier = Object.assign({}, d.dossier, { agreedFees: DEMO.agreedFees });
+      d.payments = { items: [{ id: 1, status: 'PAID', amount: DEMO.paid, createdAt: (d.dossier && d.dossier.createdAt) || new Date().toISOString() }], totalPaid: DEMO.paid };
+      d.remainingDue = DEMO.agreedFees - DEMO.paid;
+    }
+    await route.fulfill({ response: res, json: body });
+  });
   const p = await ctx.newPage();
   // the backend can cold-start: wait for real content, never capture a loading state
   const settle = async (sel) => {
@@ -41,12 +59,14 @@ const box = (el) => {
   await p.fill('input[type=email]', process.env.VI_EMAIL);
   await p.fill('input[type=password]', process.env.VI_PASS);
   await p.click('button[type=submit]');
-  await p.waitForURL('**/user-dashboard', { timeout: 30000 });
+  await p.waitForURL('**/user-dashboard', { timeout: 170000 });
   await settle('text=Mon parcours');
 
   const layout = { W, DPR };
   const park = async () => { await p.mouse.move(430, 34); await p.waitForTimeout(250); };
   const redact = () => p.evaluate(() => {
+    const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let tn;
+    while ((tn = tw.nextNode())) { if (/\d{4,} DT/.test(tn.nodeValue)) tn.nodeValue = tn.nodeValue.replace(/\d{4,}(?= DT)/g, (m) => m.replace(/\B(?=(\d{3})+$)/g, '\u00a0')); }
     document.querySelectorAll('div.card').forEach((c) => { if (/^\s*Dossier de /.test(c.innerText)) c.style.display = 'none'; });
     document.querySelectorAll('*').forEach((e) => {
       if (e.children.length === 0 && /Erreur lors de la récupération/.test(e.textContent || '')) {
@@ -104,6 +124,13 @@ const box = (el) => {
   await p.waitForTimeout(500);
   await shot('accueil-hover');
   await park();
+  if (process.env.ONLY === 'accueil') {
+    const prev = JSON.parse(fs.readFileSync(path.join(OUT, 'layout.json'), 'utf8'));
+    fs.writeFileSync(path.join(OUT, 'layout.json'), JSON.stringify(Object.assign(prev, { accueil: layout.accueil }), null, 1));
+    console.log('non-GET API calls during capture:', writes.length ? writes : 'none');
+    await browser.close();
+    return;
+  }
 
   // ---------------- CONTRAT (via "Voir le contrat") ----------------
   await p.locator('text=Voir le contrat').first().click();
