@@ -72,7 +72,8 @@ const T = {
   bubbles: [18.50, 19.00, 19.50],                     // real conversation lands
   click4: 20.50,                                      // composer focus
   spot: 22.00,                                        // response time spotlight
-  collapse: 24.45,                                    // journey folds into the current node
+  focus: 24.30,                                       // final: step 7 (Visa, the destination) lights up
+  collapse: 24.45,                                    // journey folds into step 7
   morph: 25.40,                                       // node becomes the CTA
   accent: 26.00,                                      // signature + logo
   click5: 27.75                                       // CTA press
@@ -323,7 +324,7 @@ function build() {
   f.t1 = mk('div', 'hl hc', f.group, { fontSize: '72px', top: '866px' }); f.t1W = words(f.t1, 'Votre moyen le plus simple');
   f.t2 = mk('div', 'hl hc green', f.group, { fontSize: '72px', top: '944px' }); f.t2W = words(f.t2, 'd’étudier en Italie.');
   f.cta = mk('div', 'cta', f.group);
-  f.ctaNum = mk('div', 'abs', f.cta, { font: "700 18px/1 'Plus Jakarta Sans'", color: 'rgb(244,250,246)' }); f.ctaNum.textContent = '3';
+  f.ctaNum = mk('div', 'abs', f.cta, { font: "700 18px/1 'Plus Jakarta Sans'", color: 'rgb(244,250,246)' }); f.ctaNum.textContent = '7';
   f.label = mk('div', 'ctalabel', f.cta);
   f.labelIn = mk('span', '', f.label, { display: 'inline-block', whiteSpace: 'nowrap' });
   f.lw = words(f.labelIn, 'Commencez votre candidature');
@@ -550,20 +551,25 @@ function renderM(t) {
 const CAM_F = camKeys([
   [23.70, [360, 643.16, 1.5, 540, 965]],
   [24.15, [360, 643.16, 1.5, 540, 965], E.lin],
-  [25.00, [264, 643.16, 2.4, 470, 1010], E.smooth]
+  [25.00, [648, 643.16, 2.4, 540, 1000], E.smooth]
 ]);
 function renderF(t) {
   const f = S.F, cf = cam(CAM_F, t); applyCam(f.plane, cf);
   // the student's real journey, then everything folds into the current step
   const col = E.smooth(pr(t, T.collapse, T.collapse + 0.55));
-  const lineL = lerp(72, HX(2), col), lineR = lerp(648, HX(2), col);
+  const lineL = lerp(72, HX(6), col), lineR = 648;
   place(f.line, lineL, 643.16, Math.max(0, lineR - lineL), 2);
   f.line.style.opacity = (1 - pr(t, T.collapse + 0.35, T.collapse + 0.55)).toFixed(3);
   const handoff = T.collapse + 0.4;
   f.nodes.forEach((nd, k) => {
     const done = k < 2 ? 1 : 0, cur = k === 2 ? 1 : 0;
-    if (k === 2) { show(nd.n, t < handoff); styleNode(nd, 1, 0, 1, 1); return; }
-    const x = lerp(HX(k), HX(2), col) - 15;
+    if (k === 6) {
+      show(nd.n, t < handoff);
+      const lit = E.out(pr(t, T.focus, T.focus + 0.16));
+      styleNode(nd, lit, 0, 1 + 0.22 * bump(pr(t, T.focus, T.focus + 0.32)), 1);
+      return;
+    }
+    const x = lerp(HX(k), HX(6), col) - 15;
     nd.n.style.left = px(x);
     styleNode(nd, cur, done, 1 - 0.45 * col, 1 - pr(t, T.collapse + 0.2, T.collapse + 0.5));
   });
@@ -572,7 +578,7 @@ function renderF(t) {
   if (on) {
     const mv = E.smooth(pr(t, handoff, T.morph + 0.05));
     const mo = E.snappy(pr(t, T.morph, T.morph + 0.55));
-    const c0 = cam(CAM_F, handoff), [hx, hy] = toScreen(c0, HX(2), NY);
+    const c0 = cam(CAM_F, handoff), [hx, hy] = toScreen(c0, HX(6), NY);
     const cx = lerp(hx, 540, mv), cy = lerp(hy, 1150, mv);
     const dia = lerp(30 * c0.z, 108, mv);
     const w = lerp(dia, f.ctaW, mo), h = dia, r = lerp(dia / 2, 24, mo);
@@ -808,7 +814,8 @@ async function renderAudio() {
   /* --- 24-30 s: fold, rise, signature --- */
   impact(T.wipes[3], 0.4);
   pad(24.0, 25.9, CH.G.concat([66]), 0.9, 0.4, 0.3, 1200);
-  whoosh(T.collapse + 0.35, 0.6, 0.45, 2600, 700, 220, 0.5, -0.5);
+  fm(T.focus, 88, 0.85, 0.9, 2, 1.8, 0.2, 0.35);
+  whoosh(T.collapse + 0.35, 0.6, 0.45, 2600, 700, 220, -0.5, 0.5);
   riser(24.4, 25.965, 0.75);
   tick(T.morph, 2600, 0.6);
   impact(T.accent, 0.62);
