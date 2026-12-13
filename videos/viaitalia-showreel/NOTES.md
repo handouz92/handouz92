@@ -26,3 +26,20 @@
 
 ## Ne pas stocker ici
 - Identifiants de connexion, adresses e-mail et données d'étudiants.
+
+## Site public (viaitaliaredesign.vercel.app, page d'accueil)
+- Titre principal : « Your easiest way to study in Italy. »
+- Texte de départ : admission dans les grandes universités italiennes, accompagnement clair, suivi expert, zéro stress, du premier dossier jusqu'au visa étudiant.
+- Pilier : « From your first question through your student visa, we are with you. »
+- Services : traduction certifiée et apostille, candidatures universitaires, recherche de bourses (jusqu'à 7 000 €), tests en ligne, relevé académique, visa étudiant.
+- Étapes : Invitation, Intégration, Documents, Candidatures, Acceptation, Choix, Visa.
+- Preuves : « 120+ students already accepted » ; « Trusted by students across Tunisia » ; universités partenaires Sapienza (Rome), Milan, Politecnico de Milan, Bologne, Gênes.
+- Témoignages : ne pas reprendre les noms sans accord.
+- Chiffres : la page affiche « 0+ », « 0 % », « 0 ans » (compteurs animés non démarrés). Ne pas utiliser tant que les vrais chiffres ne sont pas confirmés.
+- CTA : « Start your application » ; « Book a free consultation » (Calendly, 30 min).
+- Contact public : téléphone et e-mail de l'agence ; réseaux Facebook, Instagram, TikTok, WhatsApp.
+
+## Brief à compléter pour le script personnalisé
+- Offre à mettre en avant : candidature, bourses, traduction ou visa ?
+- Public visé et langue du texte (français, anglais ou arabe).
+- Chiffres réels, s'il y en a.
