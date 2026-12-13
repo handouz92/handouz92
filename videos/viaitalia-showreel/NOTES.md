@@ -57,3 +57,18 @@
 - 3 ans d'expérience
 - Les « 0+ » vus plus tôt étaient des compteurs non démarrés : ne pas les utiliser.
 - Statut : confirmés par le client.
+
+## Découpage validé (30 s, darija)
+| Temps | Scène | Texte à l'écran | Source |
+|---|---|---|---|
+| 0–3 s | Accroche | « Tbeghi t'étudi fi Italia? » | brief |
+| 3–6 s | Marque | « Via Italia : ma3ak min awel dossier lel visa. » | site |
+| 6–9 s | Translation | « Traduction certifiée w apostille. » | brief |
+| 9–12 s | University application | « Candidature lel université : 15+ universités partenaires. » | brief + chiffre confirmé |
+| 12–15 s | Bourse | « Bourse d'études : nlawjou 3la bourse li tnajem t'aatik. » | brief |
+| 15–18 s | Financial dossier | « Dossier financier : nemlou m3ak el plan mta3 el paiement. » | brief |
+| 18–21 s | Visa | « Visa étudiant : nwasslou m3ak lel akhir. » | brief |
+| 21–25 s | Chiffres | « 120+ étudiants acceptés · 98 % de réussite · 3 ans d'expérience » | chiffres confirmés |
+| 25–30 s | CTA | « Commencez votre candidature → » · +216 22 552 722 | site |
+
+À confirmer avant montage : la phrase « bourses jusqu'à 7 000 € » vient du site mais n'est pas dans le découpage validé.
