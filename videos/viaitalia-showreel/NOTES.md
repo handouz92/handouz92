@@ -49,3 +49,11 @@
 - Public : étudiants tunisiens.
 - Langue du texte : tunisien (darija), avec les termes officiels en français ou en italien quand c'est utile (ex. : visa, dossier, candidature).
 - Chiffres réels : toujours en attente. Ne pas utiliser les « 0+ » du site.
+
+## Chiffres du site (capture mobile, compteurs terminés)
+- 120+ étudiants acceptés
+- 15+ universités partenaires (la page n'affiche que 5 logos : à confirmer)
+- 98 % de réussite
+- 3 ans d'expérience
+- Les « 0+ » vus plus tôt étaient des compteurs non démarrés : ne pas les utiliser.
+- Statut : fournis par le client via capture d'écran. À confirmer avant publication.
