@@ -52,8 +52,8 @@
 
 ## Chiffres du site (capture mobile, compteurs terminés)
 - 120+ étudiants acceptés
-- 15+ universités partenaires (la page n'affiche que 5 logos : à confirmer)
+- 15+ universités partenaires (confirmé par le client ; la page n'affiche que 5 logos)
 - 98 % de réussite
 - 3 ans d'expérience
 - Les « 0+ » vus plus tôt étaient des compteurs non démarrés : ne pas les utiliser.
-- Statut : fournis par le client via capture d'écran. À confirmer avant publication.
+- Statut : confirmés par le client.
