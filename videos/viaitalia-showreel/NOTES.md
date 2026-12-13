@@ -43,3 +43,9 @@
 - Offre à mettre en avant : candidature, bourses, traduction ou visa ?
 - Public visé et langue du texte (français, anglais ou arabe).
 - Chiffres réels, s'il y en a.
+
+## Brief reçu : process complet et public
+- Process à présenter, dans cet ordre : 1. Translation (traduction certifiée) ; 2. University application (candidature universitaire) ; 3. Bourse (bourse d'études) ; 4. Financial dossier (dossier financier) ; 5. Visa.
+- Public : étudiants tunisiens.
+- Langue du texte : tunisien (darija), avec les termes officiels en français ou en italien quand c'est utile (ex. : visa, dossier, candidature).
+- Chiffres réels : toujours en attente. Ne pas utiliser les « 0+ » du site.
