@@ -110,6 +110,19 @@
     white-space: nowrap;
   }
   .back .pill sup { font-size: 1.3mm; vertical-align: 1.1mm; }
+  .back .services {
+    position: absolute; right: 0; top: 16.5mm; width: 40mm;
+    list-style: none; text-align: right;
+  }
+  .back .services li {
+    font-size: 2.05mm; line-height: 1; color: var(--white);
+    margin-bottom: 1.5mm; font-weight: 500;
+  }
+  .back .services li::after {
+    content: ""; display: inline-block; width: 1.1mm; height: 1.1mm;
+    margin-left: 1.4mm; vertical-align: .15mm; border-radius: 50%;
+    background: var(--green);
+  }
 </style>
 </head>
 <body>
@@ -131,6 +144,12 @@
   <div class="trim">
     <img class="logo-s" src="logo-viaitalia.png" alt="Via Italia">
     <div class="pill">2<sup>ème</sup> étage – Bureau N°3</div>
+
+    <ul class="services">
+      <li>Accompagnement visa</li>
+      <li>Admission universitaire en Italie</li>
+      <li>Orientation &amp; conseil académique</li>
+    </ul>
 
     <div class="identity">
       <div class="name">Prénom NOM</div>
